@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サンタレース カメラ受付</title>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+body {
+  background: #103c30;
+  color: white;
+  font-family: sans-serif;
+  text-align: center;
+  padding: 20px;
+}
+#reader {
+  width: 100%;
+  max-width: 500px;
+  margin: 20px auto;
+  background: white;
+  color: black;
+  border-radius: 12px;
+  overflow: hidden;
+}
+button {
+  padding: 15px 25px;
+  margin: 5px;
+  font-size: 18px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#start {
+  background: #27ae60;
+  color: white;
+}
+#stop {
+  background: #e53935;
+  color: white;
+}
+#result {
+  overflow-wrap: anywhere;
+  padding: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎅 SantaRace2026</h1>
+<h2>QRコード受付</h2>
+
+<button id="start" onclick="startCamera()">
+  カメラ起動
+</button>
+
+<button id="stop" onclick="stopCamera()">
+  カメラ停止
+</button>
+
+<div id="reader"></div>
+<div id="result">カメラ起動を押してください</div>
+
+<script>
+let scanner = null;
+let busy = false;
+
+async function startCamera() {
+  if (scanner || busy) return;
+  busy = true;
+
+  const result = document.getElementById("result");
+  result.textContent = "カメラ起動中...";
+
+  try {
+    scanner = new Html5Qrcode("reader");
+
+    await scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 220 },
+      function(decodedText) {
+        result.textContent =
+          "読み取り成功！ " + decodedText;
+        stopCamera();
+      },
+      function() {}
+    );
+
+    result.textContent =
+      "QRコードをカメラにかざしてください";
+
+  } catch (error) {
+    result.textContent =
+      "カメラエラー：" + String(error);
+    scanner = null;
+  } finally {
+    busy = false;
+  }
+}
+
+async function stopCamera() {
+  if (!scanner || busy) return;
+  busy = true;
+
+  try {
+    await scanner.stop();
+    scanner.clear();
+    scanner = null;
+  } catch (error) {
+    console.error(error);
+  } finally {
+    busy = false;
+  }
+}
+</script>
+
+</body>
+</html>
