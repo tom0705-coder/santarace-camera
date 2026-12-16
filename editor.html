@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>サンタ工房</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root{color-scheme:light;--ink:#213a39;--green:#14574b;--paper:#fffefa;--red:#c74546;--line:#dce6e1}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;background:#eaf4ef;color:var(--ink);min-height:100dvh}
+    header{background:#174d43;color:white;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    header h1{font-size:clamp(22px,4vw,30px);margin:0}
+    header p{font-size:13px;margin:3px 0 0;color:#d2e7df}
+    main{max-width:1010px;margin:0 auto;padding:24px 16px 40px}
+    section{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 8px 25px #234b4020}
+    [hidden]{display:none!important}
+    h2{font-size:clamp(22px,4vw,30px);margin:0 0 10px}
+    p{line-height:1.6}
+    .center{max-width:550px;margin:auto;text-align:center}
+    .muted{color:#58706b;font-size:14px}
+    button,input{font:inherit}
+    button{border:0;border-radius:12px;padding:13px 18px;background:var(--green);color:white;font-weight:700;cursor:pointer;min-height:46px}
+    button:disabled{opacity:.5;cursor:wait}
+    button.secondary{background:#e4eee8;color:var(--green)}
+    button.outline{background:transparent;border:1px solid #9bb8ac;color:var(--green)}
+    header button{background:#ffffff20;color:white;min-height:38px;padding:8px 12px}
+    input{min-width:0;width:100%;border:1px solid #b9c9c1;border-radius:12px;background:white;padding:12px 14px;font-size:17px;color:var(--ink)}
+    input:focus,button:focus-visible{outline:3px solid #7dc2a7;outline-offset:2px}
+    .line{display:flex;gap:10px;align-items:center}
+    .line input{flex:1}
+    .message{min-height:1.5em;font-size:15px;margin:12px 0;color:#3d6556;overflow-wrap:anywhere}
+    .message.error{color:#ab2832;font-weight:700}
+    #reader{width:100%;max-width:440px;margin:16px auto;background:#e0ebe5;border-radius:14px;overflow:hidden}
+    #reader:empty{min-height:180px;display:grid;place-items:center}
+    #reader:empty:before{content:"カメラ準備中";color:#66847a}
+    .editor-grid{display:grid;grid-template-columns:minmax(240px,.9fr) minmax(0,1.1fr);gap:28px;align-items:start}
+    .preview{background:radial-gradient(ellipse at 50% 70%,#fff 0%,#e3f2ee 64%,#d2e8e4 100%);border-radius:18px;padding:15px;position:sticky;top:12px;text-align:center;min-width:0}
+    .preview svg{width:100%;max-width:330px;height:auto;display:block;margin:auto}
+    .preview strong{font-size:25px;display:block;overflow-wrap:anywhere}
+    .card-label{background:#e2eee6;color:#37584a;border-radius:8px;padding:5px 12px;font-size:14px;display:inline-block;margin:0 0 12px}
+    fieldset{padding:0;margin:0 0 18px;border:0;min-width:0}
+    legend,label{font-weight:700;display:block;margin-bottom:8px}
+    .colors{display:flex;flex-wrap:wrap;gap:10px}
+    .swatch{width:44px;height:44px;min-height:44px;border-radius:50%;background:var(--color);border:2px solid #d1d8d4;padding:0;position:relative}
+    .swatch[aria-pressed=true]{outline:3px solid #245e4c;outline-offset:3px}
+    .swatch[aria-pressed=true]::after{content:"✓";display:grid;place-items:center;color:#182a22;font-size:18px;background:#fff;border-radius:50%;width:22px;height:22px;position:absolute;left:9px;top:9px}
+    .choices{display:flex;flex-wrap:wrap;gap:8px}
+    .choice{background:#f3f6f3;color:#294b41;border:1px solid #d4dfd6;padding:9px 12px;font-size:15px}
+    .choice[aria-pressed=true]{background:#d6eee3;border:2px solid #23735b;padding:8px 11px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap}
+    .actions button:last-child{flex:1;background:var(--red);font-size:18px}
+    #success{padding:56px 20px}
+    #success .check{font-size:66px;color:var(--green)}
+    @media(max-width:660px){main{padding:12px}section{padding:17px;border-radius:15px}.editor-grid{grid-template-columns:1fr;gap:16px}.preview{position:static}.preview svg{max-width:220px}header{padding:14px 16px}.line{gap:6px}.line button{padding:12px}}
+  </style>
+</head>
+<body>
+<header>
+  <div><h1>🎅 サンタ工房</h1><p>自分だけのサンタを作ろう！</p></div>
+  <button id="logout" hidden>スタッフ終了</button>
+</header>
+<main>
+  <section id="login" class="center">
+    <h2>スタッフ認証</h2>
+    <p class="muted">受付と同じスタッフ認証キーを入力してください。</p>
+    <form id="loginForm">
+      <label for="staffKey">認証キー</label>
+      <div class="line"><input id="staffKey" type="password" required autocomplete="off"><button type="submit" id="loginBtn">開始</button></div>
+    </form>
+    <p class="message" id="loginMsg" role="status"></p>
+  </section>
+  <section id="scan" class="center" hidden>
+    <h2>カードをかざしてね！</h2>
+    <p>サンタを作ったり、着せ替えたりできるよ。</p>
+    <div id="reader"></div>
+    <p class="message" id="scanMsg" role="status"></p>
+    <button class="secondary" id="cameraBtn">カメラを起動</button>
+    <button class="outline" id="rescanBtn" hidden>同じカードをもう一度読み取る</button>
+    <hr style="border:0;border-top:1px solid #dce6e1;margin:22px 0">
+    <form id="manualForm">
+      <label for="manual">カード番号・QRコードのURL</label>
+      <div class="line"><input id="manual" placeholder="例：001" autocomplete="off" required><button type="submit">読み込む</button></div>
+    </form>
+    <p class="muted">ここではレースにエントリーしません。</p>
+  </section>
+  <section id="editor" hidden>
+    <div class="editor-grid">
+      <div class="preview">
+        <span id="cardLabel" class="card-label"></span>
+        <svg viewBox="0 0 280 290" role="img" aria-label="サンタのプレビュー">
+          <ellipse cx="140" cy="265" rx="88" ry="11" fill="#94b4a9" opacity=".35"/>
+          <path d="M103 219V251H132V219M148 219V251H177V219" id="legs" fill="#c74546"/>
+          <path d="M96 254Q96 241 110 241H130V261H96Z M148 241H171Q185 241 185 254V261H148Z" fill="#303237"/>
+          <path id="arms" d="M94 143Q64 151 59 199Q56 216 74 220Q85 221 97 193L183 193Q195 221 207 220Q224 216 221 199Q216 151 186 143Z" fill="#c74546" stroke="#000" stroke-opacity=".08" stroke-width="2"/>
+          <rect x="60" y="196" width="24" height="16" rx="8" fill="#fff"/><rect x="196" y="196" width="24" height="16" rx="8" fill="#fff"/>
+          <path id="coat" d="M106 136Q83 151 86 194L95 235Q140 249 185 235L194 194Q197 151 174 136Z" fill="#c74546" stroke="#000" stroke-opacity=".08" stroke-width="2"/>
+          <path d="M132 151H148V237H132Z" fill="#fff"/><path d="M89 223Q140 237 191 223L185 239Q140 252 95 239Z" fill="#fff"/>
+          <path d="M88 199Q140 208 192 199L189 215Q140 225 91 215Z" fill="#333"/>
+          <rect x="128" y="199" width="24" height="21" rx="3" fill="#edc54a"/><rect x="134" y="204" width="12" height="11" rx="1" fill="#333"/>
+          <circle cx="91" cy="105" r="12" fill="#ffd4ae"/><circle cx="189" cy="105" r="12" fill="#ffd4ae"/>
+          <ellipse cx="140" cy="100" rx="52" ry="54" fill="#ffd4ae"/>
+          <ellipse cx="106" cy="117" rx="10" ry="6" fill="#ec8a87" opacity=".55"/><ellipse cx="174" cy="117" rx="10" ry="6" fill="#ec8a87" opacity=".55"/>
+          <g id="eyesNormal"><ellipse cx="119" cy="98" rx="5" ry="7" fill="#29372f"/><ellipse cx="161" cy="98" rx="5" ry="7" fill="#29372f"/></g>
+          <g id="eyesHappy" style="display:none" fill="none" stroke="#29372f" stroke-width="4" stroke-linecap="round"><path d="M111 100Q119 89 127 100M153 100Q161 89 169 100"/></g>
+          <g id="eyesBig" style="display:none"><ellipse cx="119" cy="98" rx="9" ry="11" fill="#29372f"/><ellipse cx="161" cy="98" rx="9" ry="11" fill="#29372f"/><circle cx="116" cy="94" r="3" fill="white"/><circle cx="158" cy="94" r="3" fill="white"/></g>
+          <path d="M133 125Q140 131 147 125" fill="none" stroke="#a65850" stroke-width="3" stroke-linecap="round"/>
+          <g id="beardLong" fill="#fff"><path d="M91 119Q98 132 111 129Q140 148 169 129Q182 132 189 119Q197 154 176 173Q153 191 140 193Q118 189 105 173Q83 150 91 119Z"/><ellipse cx="126" cy="127" rx="17" ry="8"/><ellipse cx="154" cy="127" rx="17" ry="8"/></g>
+          <g id="beardRound" style="display:none" fill="#fff"><path d="M91 120Q105 139 140 135Q175 139 189 120Q197 159 168 169Q140 185 112 169Q83 159 91 120Z"/><ellipse cx="126" cy="127" rx="17" ry="8"/><ellipse cx="154" cy="127" rx="17" ry="8"/></g>
+          <g id="beardShort" style="display:none" fill="#fff"><path d="M97 123Q111 137 140 133Q169 137 183 123Q181 155 140 160Q99 155 97 123Z"/><ellipse cx="128" cy="126" rx="14" ry="7"/><ellipse cx="152" cy="126" rx="14" ry="7"/></g>
+          <ellipse cx="140" cy="114" rx="10" ry="8" fill="#eaa489"/>
+          <path id="hat" d="M85 69Q90 16 135 18Q178 12 206 59L190 68Q178 50 166 56L186 74Z" fill="#c74546" stroke="#000" stroke-opacity=".08" stroke-width="2"/>
+          <circle cx="206" cy="59" r="15" fill="#fff"/>
+          <rect x="81" y="65" width="118" height="26" rx="13" fill="#fff"/>
+          <g id="accGlasses" style="display:none" fill="none" stroke="#373d46" stroke-width="4"><circle cx="119" cy="99" r="15"/><circle cx="161" cy="99" r="15"/><path d="M134 98H146M104 99H91M176 99H189"/></g>
+          <path id="accStar" style="display:none" d="M137 30L143 42L156 44L147 53L149 66L137 60L125 66L127 53L118 44L131 42Z" fill="#ffd44f" stroke="#e5a923" stroke-width="2"/>
+          <g id="accScarf" style="display:none" fill="#42ae89"><path d="M96 164Q140 177 184 164L183 179Q140 194 97 179Z"/><path d="M174 173L194 209L180 215L161 180Z"/></g>
+        </svg>
+        <strong id="previewName">サンタ</strong>
+      </div>
+      <div>
+        <h2 id="editorTitle">サンタを作ろう！</h2>
+        <p class="muted">好きな色やパーツを選んでね。</p>
+        <form id="editorForm">
+          <fieldset><label for="name">サンタの名前（12文字まで）</label><input id="name" maxlength="12" required autocomplete="off" placeholder="ニックネーム"></fieldset>
+          <fieldset><legend>服の色</legend><div id="suitChoices" class="colors"></div></fieldset>
+          <fieldset><legend>帽子の色</legend><div id="hatChoices" class="colors"></div></fieldset>
+          <fieldset><legend>ひげ</legend><div id="beardChoices" class="choices"></div></fieldset>
+          <fieldset><legend>目</legend><div id="eyesChoices" class="choices"></div></fieldset>
+          <fieldset><legend>アクセサリー</legend><div id="accessoryChoices" class="choices"></div></fieldset>
+          <p class="message" id="editorMsg" role="status"></p>
+          <div class="actions"><button type="button" class="secondary" id="cancelBtn">戻る</button><button type="submit" id="saveBtn">保存する</button></div>
+        </form>
+      </div>
+    </div>
+  </section>
+  <section id="success" class="center" hidden>
+    <div class="check">✓</div><h2 id="successTitle">保存できたよ！</h2>
+    <p>カードを持ってレース受付へ行こう！</p>
+    <p class="muted">次のカードを読み取る画面に戻ります。</p>
+  </section>
+</main>
+<script>
+'use strict';
+const API = 'https://script.google.com/macros/s/AKfycbzlQGStgullSOrK8K9Z-oJ4Ng-XTThT8i_VH09p1xmnhsfeczkTvY7q85S1tSYL8NqagA/exec';
+const $ = id => document.getElementById(id);
+const colorNames = {'#e53935':'赤','#2196f3':'青','#43a047':'緑','#fdd835':'黄色','#ec70a0':'ピンク','#8e44ad':'紫','#f57c00':'オレンジ','#333333':'黒','#ffffff':'白','#81d4fa':'水色','#e6b422':'金色','#795548':'茶色'};
+const options = {beard:[['long','長い'],['round','まるい'],['short','短い'],['none','なし']],eyes:[['normal','ふつう'],['happy','にっこり'],['big','ぱっちり']],accessory:[['none','なし'],['glasses','メガネ'],['star','星'],['scarf','マフラー']]};
+let staffKey='', page='login', scanner=null, cameraTask=null, scanBusy=false, saving=false;
+let card=null, data=null, colors=[], lastQR='', session=0, returnTimer=null;
+function show(id){page=id;for(const view of ['login','scan','editor','success'])$(view).hidden=view!==id;$('logout').hidden=id==='login';}
+function msg(id,message,error=false){const el=$(id);el.textContent=message;el.classList.toggle('error',error);}
+async function request(action,extra={}){
+  const response=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,key:staffKey,...extra}),redirect:'follow',credentials:'omit'});
+  if(!response.ok)throw new Error('通信に失敗しました。');
+  return response.json();
+}
+function normalizeQR(value){try{const u=new URL(value);return u.searchParams.get('id')||value.trim();}catch{return value.trim();}}
+function onDecoded(raw){
+  if(page!=='scan'||scanBusy||!staffKey)return;
+  const value=normalizeQR(raw);
+  if(value===lastQR)return;
+  lastQR=value;$('rescanBtn').hidden=false;
+  lookup(value);
+}
+async function startCamera(){
+  if(page!=='scan'||!staffKey||scanner||cameraTask)return;
+  const activeSession=session;
+  $('cameraBtn').disabled=true;
+  const task=(async()=>{
+    let instance=null;
+    try{
+      if(!window.Html5Qrcode)throw new Error('QRライブラリを読み込めません。');
+      instance=new Html5Qrcode('reader');
+      await instance.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>{const n=Math.floor(Math.min(w,h)*.7);return {width:n,height:n};}},onDecoded,()=>{});
+      if(page!=='scan'||activeSession!==session){await instance.stop();instance.clear();return;}
+      scanner=instance;$('cameraBtn').hidden=true;
+      if(!scanBusy)msg('scanMsg','カメラにカードをかざしてください。');
+    }catch(error){
+      if(instance){try{await instance.stop();}catch{}try{instance.clear();}catch{}}
+      if(page==='scan'&&activeSession===session){$('cameraBtn').hidden=false;msg('scanMsg','カメラを起動できません。カメラの許可を確認するか、カード番号を入力してください。',true);}
+    }finally{$('cameraBtn').disabled=false;}
+  })();
+  cameraTask=task;
+  try{await task;}finally{if(cameraTask===task)cameraTask=null;}
+}
+async function stopCamera(){
+  if(cameraTask){try{await cameraTask;}catch{}}
+  const active=scanner;scanner=null;
+  if(active){try{await active.stop();}catch{}try{active.clear();}catch{}}
+  $('cameraBtn').hidden=false;
+}
+async function lookup(input){
+  if(page!=='scan'||scanBusy||!staffKey)return;
+  scanBusy=true;
+  const activeSession=session;
+  msg('scanMsg','カードを確認しています…');
+  try{
+    const r=await request('editLookup',{input});
+    if(session!==activeSession||page!=='scan')return;
+    if(!r.success){msg('scanMsg',r.message||'カードが見つかりません。',true);return;}
+    if(!Array.isArray(r.colors)||!r.colors.length)throw new Error('編集用APIが更新されていません。');
+    colors=r.colors.filter(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c));
+    if(!colors.length)throw new Error('色の設定がありません。');
+    card={id:r.cardId,number:r.cardNumber,registered:r.registered===true};
+    const a=r.avatar||{};
+    data={name:a.name||'',suit:colors.includes(a.suit)?a.suit:colors[0],hat:colors.includes(a.hat)?a.hat:colors[0],beard:options.beard.some(o=>o[0]===a.beard)?a.beard:'long',eyes:options.eyes.some(o=>o[0]===a.eyes)?a.eyes:'normal',accessory:options.accessory.some(o=>o[0]===a.accessory)?a.accessory:'none'};
+    lastQR=normalizeQR(String(card.id));$('rescanBtn').hidden=false;
+    $('manual').value='';
+    // Stop the camera before displaying the editor.
+    await stopCamera();
+    if(session!==activeSession||page!=='scan')return;
+    show('editor');
+    $('editorTitle').textContent=card.registered?'サンタを着せ替えよう！':'サンタを作ろう！';
+    $('cardLabel').textContent='カード '+String(card.number||'');
+    $('name').value=data.name;
+    msg('editorMsg','');
+    buildChoices();render();
+  }catch(error){if(session===activeSession)msg('scanMsg',error.message||'通信に失敗しました。',true);}
+  finally{if(session===activeSession)scanBusy=false;}
+}
+function buildChoices(){
+  for(const kind of ['suit','hat','beard','eyes','accessory']){
+    const container=$(kind+'Choices');container.replaceChildren();
+    const items=(kind==='suit'||kind==='hat')?colors.map(c=>[c,colorNames[c.toLowerCase()]||c]):options[kind];
+    for(const [value,label] of items){
+      const button=document.createElement('button');button.type='button';button.className=(kind==='suit'||kind==='hat')?'swatch':'choice';button.dataset.value=value;button.setAttribute('aria-label',label);button.setAttribute('aria-pressed','false');
+      if(button.className==='swatch'){button.style.setProperty('--color',value);button.title=label;}else button.textContent=label;
+      button.addEventListener('click',()=>{if(saving)return;data[kind]=value;render();});
+      container.append(button);
+    }
+  }
+}
+function render(){
+  if(!data)return;
+  $('previewName').textContent=data.name.trim()||'サンタ';
+  for(const id of ['legs','arms','coat'])$(id).setAttribute('fill',data.suit);
+  $('hat').setAttribute('fill',data.hat);
+  for(const [value] of options.beard){if(value!=='none')$('beard'+value[0].toUpperCase()+value.slice(1)).style.display=data.beard===value?'':'none';}
+  for(const [value] of options.eyes)$('eyes'+value[0].toUpperCase()+value.slice(1)).style.display=data.eyes===value?'':'none';
+  for(const [value] of options.accessory){if(value!=='none')$('acc'+value[0].toUpperCase()+value.slice(1)).style.display=data.accessory===value?'':'none';}
+  for(const kind of ['suit','hat','beard','eyes','accessory'])for(const btn of $(kind+'Choices').children)btn.setAttribute('aria-pressed',String(btn.dataset.value===data[kind]));
+}
+async function returnToScan(){
+  if(!staffKey)return;
+  card=null;data=null;scanBusy=false;
+  show('scan');$('manual').value='';msg('scanMsg','次のカードをかざしてください。');
+  $('rescanBtn').hidden=!lastQR;
+  await startCamera();
+}
+$('loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('loginBtn').disabled=true;staffKey=$('staffKey').value.trim();msg('loginMsg','確認中…');
+  try{
+    const r=await request('login');
+    if(!r.success)throw new Error(r.message||'認証できませんでした。');
+    session++;$('staffKey').value='';msg('loginMsg','');await returnToScan();
+  }catch(error){staffKey='';msg('loginMsg',error.message||'認証できませんでした。',true);}
+  finally{$('loginBtn').disabled=false;}
+});
+$('cameraBtn').addEventListener('click',startCamera);
+$('rescanBtn').addEventListener('click',()=>{lastQR='';$('rescanBtn').hidden=true;msg('scanMsg','カードをかざしてください。');});
+$('manualForm').addEventListener('submit',e=>{e.preventDefault();lookup($('manual').value.trim());});
+$('name').addEventListener('input',()=>{if(data){data.name=$('name').value;render();}});
+$('cancelBtn').addEventListener('click',()=>{if(!saving&&confirm('保存せずに戻りますか？'))returnToScan();});
+$('editorForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(saving||!card||!data)return;
+  const name=$('name').value.trim();
+  if(name.length<1||name.length>12||/^[=+\-@]/.test(name)||/[\u0000-\u001f\u007f]/.test(name)){msg('editorMsg','名前は1〜12文字で入力してね。',true);return;}
+  saving=true;$('saveBtn').disabled=true;$('cancelBtn').disabled=true;$('logout').disabled=true;$('name').disabled=true;
+  msg('editorMsg','保存中…');
+  try{
+    const r=await request('editSave',{input:card.id,data:{...data,name},expectedRegistered:card.registered});
+    if(!r.success){msg('editorMsg',r.message||'保存できませんでした。',true);return;}
+    $('successTitle').textContent=card.registered?'着せ替え完了！':'サンタができたよ！';
+    show('success');
+    returnTimer=setTimeout(()=>{returnTimer=null;returnToScan();},2200);
+  }catch(error){msg('editorMsg','通信に失敗しました。もう一度お試しください。',true);}
+  finally{saving=false;$('saveBtn').disabled=false;$('cancelBtn').disabled=false;$('logout').disabled=false;$('name').disabled=false;}
+});
+$('logout').addEventListener('click',async()=>{
+  if(saving)return;
+  if(!confirm('スタッフ認証を終了しますか？'))return;
+  session++;staffKey='';card=null;data=null;lastQR='';scanBusy=false;
+  if(returnTimer){clearTimeout(returnTimer);returnTimer=null;}
+  show('login');await stopCamera();msg('loginMsg','');
+});
+</script>
+</body>
+</html>
