@@ -148,7 +148,7 @@
 const API = 'https://script.google.com/macros/s/AKfycbzlQGStgullSOrK8K9Z-oJ4Ng-XTThT8i_VH09p1xmnhsfeczkTvY7q85S1tSYL8NqagA/exec';
 const $ = id => document.getElementById(id);
 const colorNames = {'#e53935':'赤','#2196f3':'青','#43a047':'緑','#fdd835':'黄色','#ec70a0':'ピンク','#8e44ad':'紫','#f57c00':'オレンジ','#333333':'黒','#ffffff':'白','#81d4fa':'水色','#e6b422':'金色','#795548':'茶色'};
-const options = {beard:[['long','長い'],['round','まるい'],['short','短い'],['none','なし']],eyes:[['normal','ふつう'],['happy','にっこり'],['big','ぱっちり']],accessory:[['none','なし'],['glasses','メガネ'],['star','星'],['scarf','マフラー']]};
+const options = {beard:[['long','長い'],['round','まるい'],['short','短い'],['none','なし']],eyes:[['normal','ふつう'],['happy','にっこり'],['big','ぱっちり']],accessory:[['none','なし'],['glasses','メガネ'],['star','星'],['scarf','ハート']]};
 let staffKey='', page='login', scanner=null, cameraTask=null, scanBusy=false, saving=false;
 let card=null, data=null, colors=[], lastQR='', session=0, returnTimer=null;
 function show(id){page=id;for(const view of ['login','scan','editor','success'])$(view).hidden=view!==id;$('logout').hidden=id==='login';}
